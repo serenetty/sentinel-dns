@@ -1,0 +1,45 @@
+- name: Enable IPv4 forwarding
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-sentinel.conf
+    mode: "0644"
+    content: "net.ipv4.ip_forward = 1\n"
+  notify: Apply sysctl
+
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+
+- name: NAT and safety rules
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0644"
+  notify: Reload nftables
+
+- name: Enable nftables
+  ansible.builtin.service:
+    name: nftables
+    enabled: true
+    state: started
+
+- name: Disable NIC offloads on the capture interface (accurate packets for Zeek/Suricata)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/sentinel-nic-offload.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Disable offloads on {{ lab_iface }} for packet capture
+      After=network-online.target
+      Wants=network-online.target
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/sbin/ethtool -K {{ lab_iface }} gro off lro off tso off gso off
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart offload unit
+
+- name: Enable offload unit
+  ansible.builtin.systemd_service:
+    name: sentinel-nic-offload
+    enabled: true
+    daemon_reload: true

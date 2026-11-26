@@ -1,0 +1,57 @@
+{
+  "index_patterns": ["sentinel-raw-*"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "sentinel-retention",
+      "index.mapping.total_fields.limit": 2000
+    },
+    "mappings": {
+      "dynamic_templates": [
+        {"strings_as_keyword": {"match_mapping_type": "string", "mapping": {"type": "keyword", "ignore_above": 1024}}}
+      ],
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "message": {"type": "text"},
+        "sentinel": {"properties": {"source": {"type": "keyword"}}},
+        "event": {"properties": {
+          "dataset": {"type": "keyword"},
+          "duration": {"type": "long"},
+          "severity": {"type": "integer"}
+        }},
+        "source": {"properties": {"ip": {"type": "ip"}, "port": {"type": "integer"}}},
+        "destination": {"properties": {"ip": {"type": "ip"}, "port": {"type": "integer"}}},
+        "network": {"properties": {
+          "transport": {"type": "keyword"},
+          "protocol": {"type": "keyword"},
+          "bytes": {"type": "long"}
+        }},
+        "dns": {"properties": {
+          "id": {"type": "keyword"},
+          "question": {"properties": {
+            "name": {"type": "keyword"},
+            "type": {"type": "keyword"},
+            "class": {"type": "keyword"},
+            "registered_domain": {"type": "keyword"},
+            "subdomain": {"type": "keyword"},
+            "top_level_domain": {"type": "keyword"}
+          }},
+          "response_code": {"type": "keyword"},
+          "response_size": {"type": "integer"},
+          "resolved_ip": {"type": "ip"},
+          "answers_data": {"type": "keyword"},
+          "cached": {"type": "boolean"}
+        }},
+        "rule": {"properties": {
+          "id": {"type": "keyword"},
+          "name": {"type": "keyword"},
+          "category": {"type": "keyword"}
+        }},
+        "zeek": {"type": "object", "enabled": false},
+        "suricata": {"type": "object", "enabled": false}
+      }
+    }
+  }
+}

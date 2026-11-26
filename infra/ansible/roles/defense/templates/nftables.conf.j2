@@ -1,0 +1,23 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (SENTINEL-DNS defense role)
+flush ruleset
+
+table inet sentinel {
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    # Lab -> internet. DNS that skips the resolver is allowed (bypass scenario) but rate-capped.
+    iifname "{{ lab_iface }}" oifname "{{ wan_iface }}" udp dport 53 limit rate {{ external_dns_rate }} accept
+    iifname "{{ lab_iface }}" oifname "{{ wan_iface }}" udp dport 53 drop
+    iifname "{{ lab_iface }}" oifname "{{ wan_iface }}" tcp dport 53 limit rate {{ external_dns_rate }} accept
+    iifname "{{ lab_iface }}" oifname "{{ wan_iface }}" tcp dport 53 drop
+    iifname "{{ lab_iface }}" oifname "{{ wan_iface }}" accept
+  }
+}
+
+table ip sentinel_nat {
+  chain postrouting {
+    type nat hook postrouting priority 100;
+    ip saddr {{ lab_cidr }} oifname "{{ wan_iface }}" masquerade
+  }
+}

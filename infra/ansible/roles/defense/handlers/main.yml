@@ -1,0 +1,39 @@
+- name: Apply sysctl
+  ansible.builtin.command: sysctl --system
+  changed_when: true
+
+- name: Reload nftables
+  ansible.builtin.service:
+    name: nftables
+    state: reloaded
+
+- name: Restart offload unit
+  ansible.builtin.systemd_service:
+    name: sentinel-nic-offload
+    state: restarted
+    daemon_reload: true
+
+- name: Reload unbound apparmor
+  ansible.builtin.command: apparmor_parser -r /etc/apparmor.d/usr.sbin.unbound
+  changed_when: true
+
+- name: Restart unbound
+  ansible.builtin.service:
+    name: unbound
+    state: restarted
+
+- name: Restart zeek
+  ansible.builtin.systemd_service:
+    name: zeek
+    state: restarted
+    daemon_reload: true
+
+- name: Restart suricata
+  ansible.builtin.service:
+    name: suricata
+    state: restarted
+
+- name: Restart filebeat
+  ansible.builtin.service:
+    name: filebeat
+    state: restarted

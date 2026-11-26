@@ -1,0 +1,42 @@
+- name: Install Suricata
+  ansible.builtin.apt:
+    name: [suricata, suricata-update]
+
+- name: Capture on the lab interface
+  ansible.builtin.replace:
+    path: /etc/suricata/suricata.yaml
+    regexp: '^(\s*- interface:) eth0$'
+    replace: '\1 {{ lab_iface }}'
+  notify: Restart suricata
+
+- name: HOME_NET is the lab
+  ansible.builtin.lineinfile:
+    path: /etc/suricata/suricata.yaml
+    regexp: '^(\s*)HOME_NET:'
+    line: '    HOME_NET: "[{{ lab_cidr }}]"'
+  notify: Restart suricata
+
+- name: Interface used by the Debian init defaults
+  ansible.builtin.lineinfile:
+    path: /etc/default/suricata
+    regexp: '^IFACE='
+    line: 'IFACE={{ lab_iface }}'
+  notify: Restart suricata
+
+- name: Fetch ET Open rules
+  ansible.builtin.command: suricata-update --no-test
+  args:
+    creates: /var/lib/suricata/rules/suricata.rules
+  notify: Restart suricata
+
+- name: Daily rule update
+  ansible.builtin.cron:
+    name: suricata-update
+    special_time: daily
+    job: "suricata-update --no-test && suricatasc -c reload-rules >/dev/null"
+
+- name: Enable Suricata
+  ansible.builtin.service:
+    name: suricata
+    enabled: true
+    state: started

@@ -1,0 +1,15 @@
+# Provision defense first: it is the attacker's gateway to the internet (for apt).
+- name: Defense VM (gateway, resolver, sensors)
+  hosts: defense
+  become: true
+  pre_tasks:
+    - name: Require writer password for Filebeat
+      ansible.builtin.assert:
+        that: es_writer_password | length > 0
+        fail_msg: "SENTINEL_WRITER_PASSWORD is empty. Run through 'make provision' so host/.env is loaded."
+  roles: [common, defense]
+
+- name: Attacker VM
+  hosts: attacker
+  become: true
+  roles: [common, attacker]

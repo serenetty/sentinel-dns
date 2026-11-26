@@ -1,0 +1,67 @@
+- name: Zeek apt key
+  ansible.builtin.get_url:
+    url: https://download.opensuse.org/repositories/security:/zeek/xUbuntu_24.04/Release.key
+    dest: /etc/apt/keyrings/zeek.asc
+    mode: "0644"
+
+- name: Zeek apt repo
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/zeek.asc] https://download.opensuse.org/repositories/security:/zeek/xUbuntu_24.04/ /"
+    filename: zeek
+
+- name: Install Zeek (LTS)
+  ansible.builtin.apt:
+    name: zeek-lts
+    install_recommends: false
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Zeek log directory
+  ansible.builtin.file:
+    path: /var/log/zeek
+    state: directory
+    mode: "0755"
+
+- name: Zeek site policy (JSON logs, hourly rotation without archiving)
+  ansible.builtin.copy:
+    dest: /opt/zeek/share/zeek/site/sentinel.zeek
+    mode: "0644"
+    content: |
+      @load base/protocols/dns
+      @load base/protocols/conn
+      @load policy/tuning/json-logs.zeek
+      redef Log::default_rotation_interval = 1 hr;
+      redef Log::default_rotation_postprocessor_cmd = "";
+      # Lab network counts as local for conn.log direction
+      redef Site::local_nets += { {{ lab_cidr }} };
+  notify: Restart zeek
+
+- name: Zeek systemd unit (standalone, no zeekctl)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/zeek.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Zeek sensor on {{ lab_iface }}
+      After=network-online.target sentinel-nic-offload.service
+      Wants=network-online.target
+      [Service]
+      WorkingDirectory=/var/log/zeek
+      ExecStart=/opt/zeek/bin/zeek -C -i {{ lab_iface }} local sentinel
+      Restart=on-failure
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart zeek
+
+- name: Purge rotated Zeek logs after 2 days
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/zeek.conf
+    mode: "0644"
+    content: "e /var/log/zeek - - - 2d\n"
+
+- name: Enable Zeek
+  ansible.builtin.systemd_service:
+    name: zeek
+    enabled: true
+    state: started
+    daemon_reload: true

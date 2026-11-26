@@ -1,0 +1,20 @@
+lab_cidr: 10.10.10.0/24
+lab_iface: lan0
+wan_iface: wan0
+host_ip: 10.10.10.1
+defense_ip: 10.10.10.10
+attacker_ip: 10.10.10.20
+
+# Must match ELASTIC_VERSION in host/.env
+elastic_version: "9.5.7"
+elasticsearch_url: "http://{{ host_ip }}:9200"
+es_writer_user: sentinel_writer
+es_writer_password: "{{ lookup('env', 'SENTINEL_WRITER_PASSWORD') }}"
+
+# Lab zones
+local_zone: sentinel.lab
+# Delegated to the attacker VM (tunneling / C2 authoritative server)
+evil_zone: evil.lab
+
+# Safety rail: cap DNS that the lab sends straight to the internet (bypass scenario)
+external_dns_rate: 50/second

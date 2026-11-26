@@ -1,0 +1,10 @@
+version: 2
+ethernets:
+  wan:
+    match: {macaddress: "52:54:00:5e:00:0a"}
+    set-name: wan0
+    dhcp4: true
+  lan:
+    match: {macaddress: "52:54:00:5e:10:0a"}
+    set-name: lan0
+    addresses: [10.10.10.10/24]

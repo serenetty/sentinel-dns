@@ -1,0 +1,13 @@
+{
+  "cluster": ["monitor"],
+  "indices": [
+    {
+      "names": ["sentinel-raw-*"],
+      "privileges": ["read", "view_index_metadata"]
+    },
+    {
+      "names": ["sentinel-anomalies-*", "sentinel-incidents-*"],
+      "privileges": ["read", "write", "create_index", "auto_configure", "view_index_metadata"]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+<!-- Isolated lab network: no <forward>, so nothing leaves it except through
+     the defense VM, which NATs out via its second NIC on libvirt "default".
+     The host gets 10.10.10.1 on virbr10. VMs use static IPs from cloud-init (no DHCP). -->
+<network>
+  <name>sentinel-lab</name>
+  <bridge name="virbr10" stp="on" delay="0"/>
+  <dns enable="no"/>
+  <ip address="10.10.10.1" netmask="255.255.255.0"/>
+</network>

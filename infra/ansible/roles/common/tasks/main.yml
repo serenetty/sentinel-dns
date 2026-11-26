@@ -1,0 +1,22 @@
+- name: Wait for cloud-init to finish
+  ansible.builtin.command: cloud-init status --wait
+  changed_when: false
+
+- name: Set timezone to UTC (correlation relies on consistent timestamps)
+  ansible.builtin.file:
+    src: /usr/share/zoneinfo/Etc/UTC
+    dest: /etc/localtime
+    state: link
+    force: true
+
+- name: Base packages
+  ansible.builtin.apt:
+    name: [chrony, curl, gnupg, tcpdump, dnsutils, jq, ethtool]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable chrony
+  ansible.builtin.service:
+    name: chrony
+    state: started
+    enabled: true

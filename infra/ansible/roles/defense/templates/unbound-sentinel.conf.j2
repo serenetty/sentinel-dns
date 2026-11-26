@@ -1,0 +1,38 @@
+# Managed by Ansible (SENTINEL-DNS defense role)
+server:
+    interface: 127.0.0.1
+    interface: {{ defense_ip }}
+    access-control: 127.0.0.0/8 allow
+    access-control: {{ lab_cidr }} allow
+
+    # Query logging. Only replies are logged, because a reply line holds the query
+    # and its outcome: client, qname, qtype, qclass, rcode, time, cached, size.
+    logfile: "/var/log/unbound/unbound.log"
+    use-syslog: no
+    log-time-ascii: no
+    log-replies: yes
+    log-servfail: yes
+    verbosity: 1
+
+    # Bigger caches cost little RAM and keep the resolver responsive under floods
+    msg-cache-size: 32m
+    rrset-cache-size: 64m
+
+    # Lab zones (not real TLDs, so skip DNSSEC validation for them)
+    domain-insecure: "{{ local_zone }}"
+    domain-insecure: "{{ evil_zone }}"
+    private-domain: "{{ local_zone }}"
+    local-zone: "{{ local_zone }}." static
+    local-data: "host.{{ local_zone }}. 300 IN A {{ host_ip }}"
+    local-data: "defense.{{ local_zone }}. 300 IN A {{ defense_ip }}"
+    local-data: "attacker.{{ local_zone }}. 300 IN A {{ attacker_ip }}"
+    local-data: "www.{{ local_zone }}. 300 IN A {{ host_ip }}"
+    local-data-ptr: "{{ host_ip }} host.{{ local_zone }}"
+    local-data-ptr: "{{ defense_ip }} defense.{{ local_zone }}"
+    local-data-ptr: "{{ attacker_ip }} attacker.{{ local_zone }}"
+
+# The attacker VM is authoritative for evil.lab (iodined / dnscat2 server),
+# the way real exfiltration reaches an attacker-controlled nameserver.
+stub-zone:
+    name: "{{ evil_zone }}"
+    stub-addr: {{ attacker_ip }}

@@ -1,0 +1,9 @@
+{
+  "cluster": ["monitor"],
+  "indices": [
+    {
+      "names": ["sentinel-raw-*"],
+      "privileges": ["create_doc", "create_index", "auto_configure", "view_index_metadata"]
+    }
+  ]
+}

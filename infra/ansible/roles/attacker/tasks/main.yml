@@ -1,0 +1,21 @@
+# Tools only. Servers (iodined, dnscat2) are started by the scenario scripts in attacks/,
+# never as services, so the baseline stays clean.
+- name: Attack tooling
+  ansible.builtin.apt:
+    name:
+      - iodine            # DNS tunnel (iodined serves evil.lab)
+      - dnscat2           # DNS C2 server
+      - dnsperf           # load / flood generation (rate-limited by scenarios)
+      - python3-scapy     # spoofing / crafted packets
+      - python3-dnspython
+      - python3-requests
+      - git
+    update_cache: true
+
+- name: Scenario workspace
+  ansible.builtin.file:
+    path: /opt/sentinel/attacks
+    state: directory
+    owner: sentinel
+    group: sentinel
+    mode: "0755"

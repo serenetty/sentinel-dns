@@ -1,0 +1,30 @@
+{
+  "description": "Zeek dns.log (JSON) -> ECS dns.*; raw record kept under zeek.dns",
+  "processors": [
+    {"set": {"field": "event.dataset", "value": "dns.network"}},
+    {"dot_expander": {"field": "*", "path": "zeek.dns"}},
+    {"date": {"field": "zeek.dns.ts", "formats": ["UNIX"]}},
+    {"set": {"field": "source.ip", "copy_from": "zeek.dns.id.orig_h", "ignore_empty_value": true}},
+    {"set": {"field": "source.port", "copy_from": "zeek.dns.id.orig_p", "ignore_empty_value": true}},
+    {"set": {"field": "destination.ip", "copy_from": "zeek.dns.id.resp_h", "ignore_empty_value": true}},
+    {"set": {"field": "destination.port", "copy_from": "zeek.dns.id.resp_p", "ignore_empty_value": true}},
+    {"set": {"field": "network.transport", "copy_from": "zeek.dns.proto", "ignore_empty_value": true}},
+    {"set": {"field": "dns.id", "copy_from": "zeek.dns.trans_id", "ignore_empty_value": true}},
+    {"set": {"field": "dns.question.name", "copy_from": "zeek.dns.query", "ignore_empty_value": true}},
+    {"set": {"field": "dns.question.type", "copy_from": "zeek.dns.qtype_name", "ignore_empty_value": true}},
+    {"set": {"field": "dns.question.class", "copy_from": "zeek.dns.qclass_name", "ignore_empty_value": true}},
+    {"set": {"field": "dns.response_code", "copy_from": "zeek.dns.rcode_name", "ignore_empty_value": true}},
+    {"set": {"field": "dns.answers_data", "copy_from": "zeek.dns.answers", "ignore_empty_value": true}},
+    {"set": {"field": "event.id", "copy_from": "zeek.dns.uid", "ignore_empty_value": true}},
+    {"script": {
+      "if": "ctx.zeek.dns.rtt != null",
+      "source": "ctx.event.duration = (long)(((Number) ctx.zeek.dns.rtt).doubleValue() * 1e9);"
+    }},
+    {"lowercase": {"field": "dns.question.name", "ignore_missing": true}},
+    {"registered_domain": {"field": "dns.question.name", "target_field": "dns.question", "ignore_missing": true, "ignore_failure": true}}
+  ],
+  "on_failure": [
+    {"append": {"field": "tags", "value": "pipeline_error"}},
+    {"set": {"field": "error.message", "value": "{{ _ingest.on_failure_message }}"}}
+  ]
+}

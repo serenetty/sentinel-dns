@@ -1,0 +1,28 @@
+{
+  "description": "Unbound reply log -> ECS dns.* (one doc per answered query)",
+  "processors": [
+    {"set": {"field": "event.dataset", "value": "dns.resolver"}},
+    {"grok": {
+      "field": "message",
+      "patterns": [
+        "^\\[%{NUMBER:_tmp.epoch}\\] unbound\\[%{DATA}\\] reply: %{IP:source.ip} %{NOTSPACE:dns.question.name} %{NOTSPACE:dns.question.type} %{NOTSPACE:dns.question.class} %{NOTSPACE:dns.response_code} %{NUMBER:_tmp.duration_s:float} %{INT:_tmp.cached:int} %{INT:dns.response_size:int}",
+        "^\\[%{NUMBER:_tmp.epoch}\\] unbound\\[%{DATA}\\] %{WORD:log.level}: %{GREEDYDATA:_tmp.text}"
+      ]
+    }},
+    {"date": {"field": "_tmp.epoch", "formats": ["UNIX"], "if": "ctx._tmp?.epoch != null"}},
+    {"drop": {"if": "ctx.dns?.question?.name == null && ctx.log?.level == 'info'", "description": "startup/status chatter"}},
+    {"gsub": {"field": "dns.question.name", "pattern": "(?<=.)\\.$", "replacement": "", "ignore_missing": true}},
+    {"lowercase": {"field": "dns.question.name", "ignore_missing": true}},
+    {"script": {
+      "if": "ctx._tmp?.duration_s != null",
+      "source": "ctx.event = ctx.event ?: [:]; ctx.event.duration = (long)(ctx._tmp.duration_s * 1e9); ctx.dns.cached = ctx._tmp.cached == 1;"
+    }},
+    {"set": {"field": "destination.ip", "value": "10.10.10.10", "if": "ctx.dns?.question?.name != null"}},
+    {"registered_domain": {"field": "dns.question.name", "target_field": "dns.question", "ignore_missing": true, "ignore_failure": true}},
+    {"remove": {"field": "_tmp", "ignore_missing": true}}
+  ],
+  "on_failure": [
+    {"append": {"field": "tags", "value": "pipeline_error"}},
+    {"set": {"field": "error.message", "value": "{{ _ingest.on_failure_message }}"}}
+  ]
+}

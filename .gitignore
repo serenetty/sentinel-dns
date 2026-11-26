@@ -1,0 +1,12 @@
+host/.env
+data/
+models/*.joblib
+models/*.pt
+*.pcap
+*.pcapng
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/

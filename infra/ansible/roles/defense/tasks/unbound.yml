@@ -1,0 +1,51 @@
+- name: Install Unbound
+  ansible.builtin.apt:
+    name: unbound
+
+- name: Log directory
+  ansible.builtin.file:
+    path: /var/log/unbound
+    state: directory
+    owner: unbound
+    group: unbound
+    mode: "0755"
+
+- name: Allow Unbound to write its log file (AppArmor)
+  ansible.builtin.copy:
+    dest: /etc/apparmor.d/local/usr.sbin.unbound
+    mode: "0644"
+    content: |
+      /var/log/unbound/ r,
+      /var/log/unbound/** rw,
+  notify: Reload unbound apparmor
+
+- name: Unbound config
+  ansible.builtin.template:
+    src: unbound-sentinel.conf.j2
+    dest: /etc/unbound/unbound.conf.d/sentinel.conf
+    mode: "0644"
+    validate: unbound-checkconf %s
+  notify: Restart unbound
+
+- name: Rotate Unbound log
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/unbound-sentinel
+    mode: "0644"
+    content: |
+      /var/log/unbound/unbound.log {
+        daily
+        rotate 3
+        compress
+        delaycompress
+        missingok
+        notifempty
+        postrotate
+          unbound-control log_reopen >/dev/null 2>&1 || true
+        endscript
+      }
+
+- name: Enable Unbound
+  ansible.builtin.service:
+    name: unbound
+    enabled: true
+    state: started

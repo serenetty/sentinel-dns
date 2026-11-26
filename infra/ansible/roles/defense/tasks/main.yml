@@ -1,0 +1,10 @@
+- name: Gateway (forwarding + NAT)
+  ansible.builtin.import_tasks: gateway.yml
+- name: Resolver
+  ansible.builtin.import_tasks: unbound.yml
+- name: Zeek
+  ansible.builtin.import_tasks: zeek.yml
+- name: Suricata
+  ansible.builtin.import_tasks: suricata.yml
+- name: Filebeat
+  ansible.builtin.import_tasks: filebeat.yml

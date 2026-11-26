@@ -1,0 +1,35 @@
+- name: Elastic apt key
+  ansible.builtin.get_url:
+    url: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+    dest: /etc/apt/keyrings/elastic.asc
+    mode: "0644"
+
+- name: Elastic apt repo
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/elastic.asc] https://artifacts.elastic.co/packages/9.x/apt stable main"
+    filename: elastic-9.x
+
+- name: Install Filebeat (pinned to the host stack version)
+  ansible.builtin.apt:
+    name: "filebeat={{ elastic_version }}"
+    allow_downgrade: true
+
+- name: Hold Filebeat version
+  ansible.builtin.dpkg_selections:
+    name: filebeat
+    selection: hold
+
+- name: Filebeat config
+  ansible.builtin.template:
+    src: filebeat.yml.j2
+    dest: /etc/filebeat/filebeat.yml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart filebeat
+
+- name: Enable Filebeat
+  ansible.builtin.service:
+    name: filebeat
+    enabled: true
+    state: started

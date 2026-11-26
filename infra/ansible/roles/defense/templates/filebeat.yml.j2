@@ -1,0 +1,69 @@
+# Managed by Ansible (SENTINEL-DNS defense role)
+# Every source goes to its own index: sentinel-raw-<source>-YYYY.MM.dd
+# Parsing/normalization happens in Elasticsearch ingest pipelines (host/elastic/pipelines).
+filebeat.inputs:
+  - type: filestream
+    id: unbound
+    paths: [/var/log/unbound/unbound.log]
+    fields_under_root: true
+    fields: {sentinel.source: unbound}
+    pipeline: sentinel-unbound
+
+  - type: filestream
+    id: zeek-dns
+    paths: [/var/log/zeek/dns.log]
+    parsers:
+      - ndjson: {target: zeek.dns, add_error_key: true}
+    fields_under_root: true
+    fields: {sentinel.source: zeek-dns}
+    pipeline: sentinel-zeek-dns
+
+  - type: filestream
+    id: zeek-conn
+    paths: [/var/log/zeek/conn.log]
+    parsers:
+      - ndjson: {target: zeek.conn, add_error_key: true}
+    fields_under_root: true
+    fields: {sentinel.source: zeek-conn}
+    pipeline: sentinel-zeek-conn
+
+  - type: filestream
+    id: suricata
+    paths: [/var/log/suricata/eve.json]
+    parsers:
+      - ndjson: {target: suricata.eve, add_error_key: true}
+    # DNS events come from Zeek; keep only detections from Suricata
+    processors:
+      - drop_event:
+          when:
+            not:
+              or:
+                - equals: {suricata.eve.event_type: alert}
+                - equals: {suricata.eve.event_type: anomaly}
+    fields_under_root: true
+    fields: {sentinel.source: suricata}
+    pipeline: sentinel-suricata
+
+  - type: filestream
+    id: auth
+    paths: [/var/log/auth.log]
+    fields_under_root: true
+    fields: {sentinel.source: auth}
+
+processors:
+  - add_host_metadata: ~
+
+output.elasticsearch:
+  hosts: ["{{ elasticsearch_url }}"]
+  username: "{{ es_writer_user }}"
+  password: "{{ es_writer_password }}"
+  index: "sentinel-raw-%{[sentinel.source]}-%{+yyyy.MM.dd}"
+
+# Index templates are managed on the host (host/elastic/), not by Filebeat
+setup.template.enabled: false
+setup.template.name: sentinel-raw
+setup.template.pattern: "sentinel-raw-*"
+setup.ilm.enabled: false
+
+logging.level: info
+logging.to_files: true
