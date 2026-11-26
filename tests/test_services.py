@@ -82,3 +82,16 @@ def test_parse_hostfile_formats():
         ("plain.example", "domain"),
         ("198.51.100.7", "ip"),
     }
+
+
+def test_intel_parent_matching():
+    from sentinel.intel.loader import match_domain, parent_domains
+
+    assert parent_domains("A.b.Evil.lab.") == ["a.b.evil.lab", "b.evil.lab", "evil.lab"]
+    assert parent_domains("localhost") == []
+    listed = {"evil.lab": ("lab", None), "x.example.com": ("feed", None)}
+    assert match_domain("data.t.evil.lab", listed) == "evil.lab"
+    assert match_domain("evil.lab", listed) == "evil.lab"
+    assert match_domain("notevil.lab", listed) is None
+    assert match_domain("y.x.example.com", listed) == "x.example.com"
+    assert match_domain("example.com", listed) is None

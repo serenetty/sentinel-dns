@@ -43,8 +43,9 @@ api: ## REST API on the lab bridge (attack-run recording, incidents)
 	uv run sentinel api
 benign: ## Benign DNS traffic from the host (DOMAINS=path/to/tranco.csv)
 	uv run sentinel benign $(if $(DOMAINS),--domains $(DOMAINS))
-intel: ## Load the URLhaus blocklist into Postgres
-	uv run sentinel intel
+intel: ## Load lab indicators (+ URLhaus if SENTINEL_ABUSECH_AUTH_KEY is set)
+	uv run sentinel intel --file intel/lab-indicators.txt --category lab-c2
+	set -a; . host/.env; set +a; [ -z "$$SENTINEL_ABUSECH_AUTH_KEY" ] || uv run sentinel intel --feed urlhaus
 kibana-setup: ## Create Kibana data views (+ import host/kibana/*.ndjson)
 	uv run sentinel kibana-setup --import
 evaluate: ## Detection metrics for the last SINCE (default 24h)

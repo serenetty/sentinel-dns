@@ -17,7 +17,12 @@
     content: |
       /var/log/unbound/ r,
       /var/log/unbound/** rw,
-  notify: Reload unbound apparmor
+
+# Always reload (takes <1 s) instead of using a handler, so an interrupted earlier run can't
+# leave the profile without the log rule (Unbound then silently logs to the journal).
+- name: Load the Unbound AppArmor profile with the override
+  ansible.builtin.command: apparmor_parser -r /etc/apparmor.d/usr.sbin.unbound
+  changed_when: false
 
 - name: Unbound config
   ansible.builtin.template:

@@ -1,6 +1,16 @@
+# cloud-init's own package step fails on the attacker (no internet before the defense
+# gateway is up) and reports "error" (rc 1). Ansible installs packages below anyway, so
+# only wait for cloud-init to finish instead of requiring success.
 - name: Wait for cloud-init to finish
   ansible.builtin.command: cloud-init status --wait
+  register: cloud_init
   changed_when: false
+  failed_when: cloud_init.rc not in [0, 1, 2]
+
+- name: Report cloud-init problems (non-fatal)
+  ansible.builtin.debug:
+    msg: "cloud-init finished with '{{ cloud_init.stdout }}' (continuing; Ansible handles packages)"
+  when: cloud_init.rc != 0
 
 - name: Set timezone to UTC (correlation relies on consistent timestamps)
   ansible.builtin.file:

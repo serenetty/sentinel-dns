@@ -1,14 +1,18 @@
 """Load threat-intel blocklists into `intel_indicators`.
 
-Default feed: the abuse.ch URLhaus hostfile (malware distribution hosts, free, no key).
-Any local file with one domain per line (or hosts-file format) also works, for example
-a list of lab test domains.
+Feed: the abuse.ch URLhaus hostfile (malware distribution hosts). Since October 2026
+abuse.ch exports need a free Auth-Key (https://auth.abuse.ch/), set as
+SENTINEL_ABUSECH_AUTH_KEY in host/.env.
+
+Any local file with one domain per line (or hosts-file format) also works:
+`sentinel intel --file intel/lab-indicators.txt`, e.g. for the lab's own test domains.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 from collections.abc import Iterable
 
 import httpx
@@ -46,9 +50,16 @@ def _is_ip(s: str) -> bool:
 
 
 def fetch_feed(name: str) -> list[str]:
-    resp = httpx.get(
-        FEEDS[name], timeout=60, follow_redirects=True, headers={"User-Agent": "sentinel-dns-lab"}
-    )
+    headers = {"User-Agent": "sentinel-dns-lab"}
+    key = os.environ.get("SENTINEL_ABUSECH_AUTH_KEY")
+    if key:
+        headers["Auth-Key"] = key
+    resp = httpx.get(FEEDS[name], timeout=60, follow_redirects=True, headers=headers)
+    if resp.status_code in (401, 403, 410) and not key:
+        raise RuntimeError(
+            f"{name} needs an abuse.ch Auth-Key: get one at https://auth.abuse.ch/ and set "
+            "SENTINEL_ABUSECH_AUTH_KEY in host/.env (or load a local list with --file)"
+        )
     resp.raise_for_status()
     return resp.text.splitlines()
 
@@ -62,6 +73,21 @@ def store(conn, indicators: set[tuple[str, str]], source: str, category: str | N
             [(i, k, source, category) for i, k in indicators],
         )
     return len(indicators)
+
+
+def parent_domains(name: str) -> list[str]:
+    """The name and each parent with at least two labels, most specific first.
+
+    a.b.evil.lab -> [a.b.evil.lab, b.evil.lab, evil.lab]. A listed parent covers all its
+    subdomains, even when the TLD isn't in the public suffix list (lab zones like .lab).
+    """
+    labels = name.lower().rstrip(".").split(".")
+    return [".".join(labels[i:]) for i in range(max(len(labels) - 1, 0))]
+
+
+def match_domain(name: str, listed: dict[str, tuple[str, str | None]]) -> str | None:
+    """Most specific listed domain covering `name`, or None."""
+    return next((d for d in parent_domains(name) if d in listed), None)
 
 
 def lookup_domains(conn, domains: Iterable[str]) -> dict[str, tuple[str, str | None]]:

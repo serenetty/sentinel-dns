@@ -22,7 +22,7 @@ from elasticsearch import Elasticsearch, helpers
 from sentinel.correlation import scoring
 from sentinel.correlation.scoring import Signal
 from sentinel.features.events import parse_ts
-from sentinel.intel.loader import lookup_domains
+from sentinel.intel.loader import lookup_domains, match_domain, parent_domains
 
 log = logging.getLogger(__name__)
 
@@ -155,13 +155,11 @@ def intel_signals(es: Elasticsearch, conn, lookback: timedelta) -> list[Signal]:
         },
     )
     buckets = (resp.get("aggregations") or {}).get("pairs", {}).get("buckets", [])
-    hits = lookup_domains(
-        conn, [b["key"]["reg"] for b in buckets] + [b["key"]["name"] for b in buckets]
-    )
+    hits = lookup_domains(conn, [d for b in buckets for d in parent_domains(b["key"]["name"])])
     out = []
     for b in buckets:
         k = b["key"]
-        match = k["name"] if k["name"] in hits else (k["reg"] if k["reg"] in hits else None)
+        match = match_domain(k["name"], hits)
         if not match:
             continue
         src, cat = hits[match]
@@ -174,7 +172,7 @@ def intel_signals(es: Elasticsearch, conn, lookback: timedelta) -> list[Signal]:
                 f"Queried {k['name']}, listed by {src}" + (f" ({cat})" if cat else ""),
                 f"intel:{k['ip']}:{k['name']}",
                 ts,
-                k["reg"] or k["name"],
+                k["reg"] or match,
                 "known_malicious",
             )
         )

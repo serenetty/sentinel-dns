@@ -3,7 +3,17 @@
     dest: /etc/sysctl.d/90-sentinel.conf
     mode: "0644"
     content: "net.ipv4.ip_forward = 1\n"
-  notify: Apply sysctl
+
+# Checked against the live value rather than a handler: if a run is interrupted after the
+# file changed, a handler would never fire again and routing would stay off.
+- name: Read current forwarding state
+  ansible.builtin.command: sysctl -n net.ipv4.ip_forward
+  register: ip_forward
+  changed_when: false
+
+- name: Enable forwarding now
+  ansible.builtin.command: sysctl -w net.ipv4.ip_forward=1
+  when: ip_forward.stdout != "1"
 
 - name: Install nftables
   ansible.builtin.apt:

@@ -17,7 +17,7 @@
       "grok": {
         "field": "message",
         "patterns": [
-          "^\\[%{NUMBER:_tmp.epoch}\\] unbound\\[%{DATA}\\] reply: %{IP:source.ip} %{NOTSPACE:dns.question.name} %{NOTSPACE:dns.question.type} %{NOTSPACE:dns.question.class} %{NOTSPACE:dns.response_code} %{NUMBER:_tmp.duration_s:float} %{INT:_tmp.cached:int} %{INT:dns.response_size:int}",
+          "^\\[%{NUMBER:_tmp.epoch}\\] unbound\\[%{DATA}\\] (?:reply|info): %{IP:source.ip} %{NOTSPACE:dns.question.name} %{NOTSPACE:dns.question.type} %{NOTSPACE:dns.question.class} %{NOTSPACE:dns.response_code} %{NUMBER:_tmp.duration_s:float} %{INT:_tmp.cached:int} %{INT:dns.response_size:int}",
           "^\\[%{NUMBER:_tmp.epoch}\\] unbound\\[%{DATA}\\] %{WORD:log.level}: %{GREEDYDATA:_tmp.text}"
         ]
       }

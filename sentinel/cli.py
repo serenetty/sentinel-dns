@@ -199,6 +199,13 @@ def cmd_train_domain(a: argparse.Namespace) -> None:
         parts.append(dataset.load_domain_list(Path(p), 0, a.limit))
     for p in a.malicious:
         parts.append(dataset.load_domain_list(Path(p), 1, a.limit))
+    if a.synthetic_malicious:
+        from sentinel.models.synthetic import synthetic_malicious
+
+        benign_names = parts[0]["qname"].tolist() if a.benign else []
+        names = synthetic_malicious(a.synthetic_malicious, benign_names)
+        parts.append(pd.DataFrame({"qname": names, "label": 1}))
+        log.warning("using %d SYNTHETIC malicious names (stand-in for real DGA data)", len(names))
     if a.labeled:
         lab = _read_table(a.labeled)
         parts.append(
@@ -356,6 +363,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--malicious", action="append", default=[], help="DGA/malicious list (repeatable)"
     )
     s.add_argument("--labeled", help="labeled query dataset from `sentinel export queries`")
+    s.add_argument(
+        "--synthetic-malicious",
+        type=int,
+        default=0,
+        metavar="N",
+        help="add N synthetic machine-looking names as positives (stand-in data)",
+    )
     s.add_argument("--limit", type=int, default=200_000, help="max names per list")
     s.add_argument("--target-precision", type=float, default=0.98)
     s.add_argument("--no-db", action="store_true")
