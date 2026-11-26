@@ -1,23 +1,123 @@
 {
   "description": "Suricata eve.json alerts/anomalies -> ECS source/destination/rule; raw record kept under suricata.eve",
   "processors": [
-    {"set": {"field": "event.dataset", "value": "ids.suricata"}},
-    {"date": {"field": "suricata.eve.timestamp", "formats": ["ISO8601", "yyyy-MM-dd'T'HH:mm:ss.SSSSSSZ"]}},
-    {"set": {"field": "event.kind", "value": "alert", "if": "ctx.suricata.eve.event_type == 'alert'"}},
-    {"set": {"field": "source.ip", "copy_from": "suricata.eve.src_ip", "ignore_empty_value": true}},
-    {"set": {"field": "source.port", "copy_from": "suricata.eve.src_port", "ignore_empty_value": true}},
-    {"set": {"field": "destination.ip", "copy_from": "suricata.eve.dest_ip", "ignore_empty_value": true}},
-    {"set": {"field": "destination.port", "copy_from": "suricata.eve.dest_port", "ignore_empty_value": true}},
-    {"lowercase": {"field": "suricata.eve.proto", "ignore_missing": true}},
-    {"set": {"field": "network.transport", "copy_from": "suricata.eve.proto", "ignore_empty_value": true}},
-    {"set": {"field": "network.protocol", "copy_from": "suricata.eve.app_proto", "ignore_empty_value": true}},
-    {"set": {"field": "rule.id", "copy_from": "suricata.eve.alert.signature_id", "ignore_empty_value": true}},
-    {"set": {"field": "rule.name", "copy_from": "suricata.eve.alert.signature", "ignore_empty_value": true}},
-    {"set": {"field": "rule.category", "copy_from": "suricata.eve.alert.category", "ignore_empty_value": true}},
-    {"set": {"field": "event.severity", "copy_from": "suricata.eve.alert.severity", "ignore_empty_value": true}}
+    {
+      "set": {
+        "field": "event.ingested",
+        "value": "{{{_ingest.timestamp}}}"
+      }
+    },
+    {
+      "set": {
+        "field": "event.dataset",
+        "value": "ids.suricata"
+      }
+    },
+    {
+      "date": {
+        "field": "suricata.eve.timestamp",
+        "formats": [
+          "ISO8601",
+          "yyyy-MM-dd'T'HH:mm:ss.SSSSSSZ"
+        ]
+      }
+    },
+    {
+      "set": {
+        "field": "event.kind",
+        "value": "alert",
+        "if": "ctx.suricata.eve.event_type == 'alert'"
+      }
+    },
+    {
+      "set": {
+        "field": "source.ip",
+        "copy_from": "suricata.eve.src_ip",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "set": {
+        "field": "source.port",
+        "copy_from": "suricata.eve.src_port",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "set": {
+        "field": "destination.ip",
+        "copy_from": "suricata.eve.dest_ip",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "set": {
+        "field": "destination.port",
+        "copy_from": "suricata.eve.dest_port",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "lowercase": {
+        "field": "suricata.eve.proto",
+        "ignore_missing": true
+      }
+    },
+    {
+      "set": {
+        "field": "network.transport",
+        "copy_from": "suricata.eve.proto",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "set": {
+        "field": "network.protocol",
+        "copy_from": "suricata.eve.app_proto",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "set": {
+        "field": "rule.id",
+        "copy_from": "suricata.eve.alert.signature_id",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "set": {
+        "field": "rule.name",
+        "copy_from": "suricata.eve.alert.signature",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "set": {
+        "field": "rule.category",
+        "copy_from": "suricata.eve.alert.category",
+        "ignore_empty_value": true
+      }
+    },
+    {
+      "set": {
+        "field": "event.severity",
+        "copy_from": "suricata.eve.alert.severity",
+        "ignore_empty_value": true
+      }
+    }
   ],
   "on_failure": [
-    {"append": {"field": "tags", "value": "pipeline_error"}},
-    {"set": {"field": "error.message", "value": "{{ _ingest.on_failure_message }}"}}
+    {
+      "append": {
+        "field": "tags",
+        "value": "pipeline_error"
+      }
+    },
+    {
+      "set": {
+        "field": "error.message",
+        "value": "{{ _ingest.on_failure_message }}"
+      }
+    }
   ]
 }

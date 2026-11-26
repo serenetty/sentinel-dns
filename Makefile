@@ -3,7 +3,7 @@ COMPOSE := docker compose -f host/docker-compose.yml
 ANSIBLE := uvx --from ansible-core==2.19.* ansible-playbook
 SSH := ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 
-.PHONY: help lab-fetch lab-up lab-down lab-status provision stack-up stack-down es-setup \
+.PHONY: help pipeline api benign intel kibana-setup evaluate lab-fetch lab-up lab-down lab-status provision stack-up stack-down es-setup \
         ssh-defense ssh-attacker test lint fmt check-env
 
 help:
@@ -35,6 +35,20 @@ stack-down: ## Stop the host stack (keeps volumes)
 	$(COMPOSE) down
 es-setup: check-env ## Re-apply ES users, templates and pipelines
 	$(COMPOSE) run --rm es-setup
+
+## SENTINEL services (run on the host; stack must be up)
+pipeline: ## Scorer + correlator + alerter loop
+	uv run sentinel pipeline
+api: ## REST API on the lab bridge (attack-run recording, incidents)
+	uv run sentinel api
+benign: ## Benign DNS traffic from the host (DOMAINS=path/to/tranco.csv)
+	uv run sentinel benign $(if $(DOMAINS),--domains $(DOMAINS))
+intel: ## Load the URLhaus blocklist into Postgres
+	uv run sentinel intel
+kibana-setup: ## Create Kibana data views (+ import host/kibana/*.ndjson)
+	uv run sentinel kibana-setup --import
+evaluate: ## Detection metrics for the last SINCE (default 24h)
+	uv run sentinel evaluate --start $(or $(SINCE),24h)
 
 ## Python
 test: ## Run the test suite

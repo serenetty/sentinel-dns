@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Internship project (Topic 18, 2 interns): real-time DNS traffic monitoring with a custom ML anomaly model and a multi-source correlation engine. The required technologies are DNS, TCP/UDP, Elasticsearch, Kibana and SQL. Missions: (1) real-time collection, (2) anomaly detection, (3) multi-source correlation, (4) dashboards and alerts, (5) evaluation on realistic attack scenarios. The phased plan (architecture rationale, ML features, attack scenarios, phases 1–7) is in `docs/plan.md`. Phase 1 (lab infra) and the collection part of phase 2 are written but have not yet been run end to end. Write all docs in English (the original brief is in French).
+Internship project (Topic 18, 2 interns): real-time DNS traffic monitoring with a custom ML anomaly model and a multi-source correlation engine. The required technologies are DNS, TCP/UDP, Elasticsearch, Kibana and SQL. Missions: (1) real-time collection, (2) anomaly detection, (3) multi-source correlation, (4) dashboards and alerts, (5) evaluation on realistic attack scenarios. The phased plan (architecture rationale, ML features, attack scenarios, phases 1–7) is in `docs/plan.md`. All phases have code except the attack-scenario scripts. Unit tests cover features, models, scoring, evaluation and the reader. The SQL paths were checked against a real Postgres with the schema. The lab has not yet been deployed end to end. Write all docs in English (the original brief is in French).
 
 ## Commands
 
@@ -44,8 +44,25 @@ Filebeat filestream inputs → index `sentinel-raw-<source>-YYYY.MM.dd`, where s
 ### Storage split
 Elasticsearch holds time-series events, anomaly scores and mirrored incidents for Kibana. PostgreSQL (`host/sql/01-schema.sql`, run only on first start of an empty volume) holds `attack_runs` (evaluation ground truth), `intel_indicators`, `model_runs` (registry, one active version per model), `incidents`/`incident_evidence`/`alerts`. Schema changes after first start need a manual migration or `docker compose down -v`.
 
-### Python package (`sentinel/`)
-`sentinel/features` is the **single source of feature extraction** for both training and live scoring. Never re-implement features in notebooks. `FEATURE_NAMES` defines column order; tests assert that it stays stable. Prefer the ES-provided `registered_domain` (PSL-aware) over the fallback heuristic in `split_registered`. Planned modules (not yet written): `ingest` (incremental ES reader, `search_after` on `@timestamp`), `models`, `correlation` (join by client IP + registered domain + time window → weighted risk score), `alerting` (notifications are sent from Python because Kibana's free tier only has Index/Server-log connectors), `api` (FastAPI).
+### Python package (`sentinel/`, CLI entry point `sentinel`, see `sentinel/cli.py`)
+- `features/` is the **single source of feature extraction** for training and live scoring; never re-implement features elsewhere. `domain.py` holds the per-query lexical features and `window.py` the per-client tumbling-window behavior. `FEATURE_NAMES` / `WINDOW_FEATURE_NAMES` fix the column order; trained models depend on it and tests assert it. Prefer the ES-provided `registered_domain` (PSL-aware) over the fallback in `split_registered`.
+- `ingest/reader.py` tails indices on **`event.ingested`** (date_nanos, set by every ingest pipeline), not `@timestamp`, because Filebeat can deliver late. It uses PIT + `search_after` within a poll and `gte` plus a boundary-id set across polls. Cursors persist in Postgres `service_state`.
+- `models/`:
+  - `window_model` is unsupervised: Isolation Forest, or a bottleneck-MLP autoencoder (the "custom" model), trained on benign windows only. Its threshold is a percentile of the benign scores.
+  - `domain_model` is a supervised gradient-boosting classifier on name features. Its threshold is chosen for a target precision.
+  - `registry` writes `models/<name>-<version>.joblib` plus a `model_runs` row, with one active version per model.
+  - `scorer` buffers events per (client, window) and scores a window only after it closes, plus a lateness margin. Domain scores are cached.
+  - `dataset` builds labeled sets by joining events with `attack_runs`.
+- `correlation/`:
+  - `scoring.py` holds the pure logic. Signals from each source (`ml`, `suricata`, `intel`, `zeek`) carry a 0–100 weight. Risk = 1 − Π(1 − strongest weight per source), so repeating one source doesn't inflate the score. It also defines the severity bands and the technique priority.
+  - `engine.py` collects signals over a lookback window each cycle, keyed by client IP, and merges them into the open incident seen within `merge` minutes. `incident_evidence UNIQUE (incident_id, es_ref)` de-duplicates overlapping lookbacks. Signals already attached to a closed incident never reopen it. Incidents are mirrored to `sentinel-incidents-YYYY.MM` (doc id = incident id).
+- `alerting/notifier.py` sends a notification when an incident reaches `SENTINEL_ALERT_MIN_SEVERITY`, and again only when its severity rises (`incidents.alerted_severity`). It sends to a webhook or Telegram, or to the log if neither is configured. Notifications are sent from Python because Kibana's free tier only has Index/Server-log connectors.
+- `sentinel pipeline` runs scorer → correlator → notifier in one process loop, which saves RAM.
+- `api/app.py` (FastAPI, binds 10.10.10.1:8000) lets the attacker VM record `attack_runs`. Incident status changes are **localhost-only**, so the attacker can't dismiss its own incidents.
+- `traffic/benign.py` generates the benign baseline. `evaluation.py` matches runs to incidents to compute detection rate, time to detect, label accuracy and false positives per hour.
+- Attack-scenario scripts are not part of the repo. Run lab tools by hand, bracketed by `sentinel run start …` / `sentinel run end <id>`, so ground truth is recorded.
+
+Typical ML workflow: `make benign` for a few hours → `sentinel export windows --start 6h --out data/windows.csv` → `sentinel train-window data/windows.csv [--algo autoencoder]` → `sentinel train-domain --benign data/tranco.csv --malicious data/dga.txt` → `make pipeline`. `make pipeline` loads the active models at startup, so restart it after training.
 
 ## Constraints
 - RAM budget: ES heap 2 GB (container 3 GB), Kibana 1.2 GB, defense 2 GB, attacker 1.5 GB. Don't add Logstash, Kafka or other heavy services.

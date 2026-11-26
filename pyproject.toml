@@ -4,10 +4,28 @@ version = "0.1.0"
 description = "Real-time DNS traffic monitoring with ML anomaly detection and multi-source correlation"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "dnspython>=2.9.2",
+    "elasticsearch>=9,<10",
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "joblib>=1.6.0",
+    "numpy>=2.5.5",
+    "pandas>=3.1.1",
+    "psycopg[binary]>=3.2",
+    "python-dotenv>=1.2.4",
+    "scikit-learn>=1.9.1",
+    "uvicorn>=0.30",
+]
+
+[project.scripts]
+sentinel = "sentinel.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -25,3 +43,6 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]

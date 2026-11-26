@@ -1,0 +1,87 @@
+{
+  "index_patterns": [
+    "sentinel-anomalies-*"
+  ],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "sentinel-retention"
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": {
+          "type": "date"
+        },
+        "event": {
+          "properties": {
+            "ingested": {
+              "type": "date_nanos"
+            }
+          }
+        },
+        "detector": {
+          "type": "keyword"
+        },
+        "model_version": {
+          "type": "keyword"
+        },
+        "kind": {
+          "type": "keyword"
+        },
+        "score": {
+          "type": "float"
+        },
+        "is_anomaly": {
+          "type": "boolean"
+        },
+        "source": {
+          "properties": {
+            "ip": {
+              "type": "ip"
+            }
+          }
+        },
+        "dns": {
+          "properties": {
+            "question": {
+              "properties": {
+                "name": {
+                  "type": "keyword"
+                },
+                "registered_domain": {
+                  "type": "keyword"
+                },
+                "type": {
+                  "type": "keyword"
+                }
+              }
+            }
+          }
+        },
+        "window": {
+          "properties": {
+            "start": {
+              "type": "date"
+            },
+            "end": {
+              "type": "date"
+            }
+          }
+        },
+        "features": {
+          "type": "object",
+          "dynamic": true
+        },
+        "raw_ref": {
+          "type": "keyword"
+        },
+        "threshold": {
+          "type": "float"
+        }
+      }
+    }
+  }
+}

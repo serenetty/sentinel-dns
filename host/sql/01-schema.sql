@@ -52,6 +52,7 @@ CREATE TABLE incidents (
     severity    TEXT        NOT NULL CHECK (severity IN ('low', 'medium', 'high', 'critical')),
     status      TEXT        NOT NULL DEFAULT 'open'
                             CHECK (status IN ('open', 'acknowledged', 'resolved', 'false_positive')),
+    alerted_severity TEXT,                      -- highest severity already notified (NULL = none)
     first_seen  TIMESTAMPTZ NOT NULL,
     last_seen   TIMESTAMPTZ NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -67,10 +68,18 @@ CREATE TABLE incident_evidence (
     source      TEXT        NOT NULL CHECK (source IN ('ml', 'suricata', 'intel', 'zeek', 'resolver', 'system')),
     detail      TEXT        NOT NULL,
     score       REAL,
-    es_ref      TEXT,                           -- index/_id of the originating document
-    observed_at TIMESTAMPTZ NOT NULL
+    es_ref      TEXT        NOT NULL,           -- index/_id of the originating doc, or a synthetic key
+    observed_at TIMESTAMPTZ NOT NULL,
+    UNIQUE (incident_id, es_ref)
 );
 CREATE INDEX incident_evidence_incident ON incident_evidence (incident_id);
+
+-- Cursors of the incremental Elasticsearch readers (one row per consumer)
+CREATE TABLE service_state (
+    name        TEXT PRIMARY KEY,
+    cursor      TEXT,                           -- last processed event.ingested (ISO, nanos)
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- Notifications sent for incidents
 CREATE TABLE alerts (

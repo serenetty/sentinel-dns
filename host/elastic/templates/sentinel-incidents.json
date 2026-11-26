@@ -1,0 +1,28 @@
+{
+  "index_patterns": ["sentinel-incidents-*"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "sentinel-retention"
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "incident_id": {"type": "long"},
+        "source": {"properties": {"ip": {"type": "ip"}}},
+        "domain": {"type": "keyword"},
+        "technique": {"type": "keyword"},
+        "risk_score": {"type": "float"},
+        "severity": {"type": "keyword"},
+        "status": {"type": "keyword"},
+        "first_seen": {"type": "date"},
+        "last_seen": {"type": "date"},
+        "evidence_sources": {"type": "keyword"},
+        "evidence": {"type": "text"}
+      }
+    }
+  }
+}
