@@ -3,7 +3,7 @@ COMPOSE := docker compose -f host/docker-compose.yml
 ANSIBLE := uvx --from ansible-core==2.19.* ansible-playbook
 SSH := ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 
-.PHONY: help lab-up lab-down lab-status provision stack-up stack-down es-setup \
+.PHONY: help lab-fetch lab-up lab-down lab-status provision stack-up stack-down es-setup \
         ssh-defense ssh-attacker test lint fmt check-env
 
 help:
@@ -13,6 +13,8 @@ check-env:
 	@test -f host/.env || { echo "host/.env missing: cp host/.env.example host/.env and edit it"; exit 1; }
 
 ## Lab VMs (libvirt qemu:///system)
+lab-fetch: ## Download VM base images only (no RAM needed)
+	infra/scripts/lab.sh fetch $(VM)
 lab-up: ## Create sentinel-lab network and both VMs (VM=defense|attacker for one)
 	infra/scripts/lab.sh up $(VM)
 lab-down: ## Destroy VMs (VM=defense|attacker for one)

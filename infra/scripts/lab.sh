@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Manage the SENTINEL-DNS lab on libvirt (qemu:///system).
+#   lab.sh fetch [defense|attacker] download base images into the libvirt pool (no RAM needed)
 #   lab.sh up [defense|attacker]   create network + VMs (idempotent)
 #   lab.sh down [defense|attacker] destroy and undefine VMs (keeps base images)
 #   lab.sh status
@@ -15,7 +16,7 @@ SSH_PUBKEY_FILE="${SSH_PUBKEY_FILE:-$HOME/.ssh/id_ed25519.pub}"
 UBUNTU_URL="https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
 KALI_INDEX="https://kali.download/cloud-images/current/"
 
-# name  base-volume       ram(MiB) vcpus disk(GiB) os-variant  nics
+# Per-VM settings (disk overlays are 20 GiB on top of the shared base image)
 declare -A RAM=([defense]=2048 [attacker]=1536)
 declare -A CPUS=([defense]=2 [attacker]=1)
 declare -A BASE=([defense]=sentinel-base-ubuntu.qcow2 [attacker]=sentinel-base-kali.qcow2)
@@ -89,6 +90,9 @@ create_vm() { # $1 vm
 targets() { if [[ $# -gt 0 ]]; then echo "$@"; else echo defense attacker; fi; }
 
 case "${1:-}" in
+  fetch)
+    shift
+    for vm in $(targets "$@"); do ensure_base "$vm"; done ;;
   up)
     shift; ensure_network
     for vm in $(targets "$@"); do create_vm "$vm"; done
@@ -102,5 +106,5 @@ case "${1:-}" in
   status)
     virsh net-list --all | grep -E 'Name|sentinel' || true
     virsh list --all | grep -E 'Name|sentinel' || true ;;
-  *) echo "usage: $0 {up|down|status} [defense|attacker]" >&2; exit 2 ;;
+  *) echo "usage: $0 {fetch|up|down|status} [defense|attacker]" >&2; exit 2 ;;
 esac
