@@ -16,6 +16,13 @@ req() { # method path [file|-]
 
 json() { printf '%s' "$1" > /tmp/body; echo /tmp/body; }
 
+# The healthcheck can pass a moment before the security layer accepts requests
+i=0
+until curl -fs -o /dev/null -u "elastic:$ELASTIC_PASSWORD" "$ES/_security/_authenticate"; do
+  i=$((i + 1)); [ "$i" -ge 60 ] && { echo "Elasticsearch security not ready after 120s"; exit 1; }
+  sleep 2
+done
+
 echo "== Built-in users"
 req POST /_security/user/kibana_system/_password "$(json "{\"password\":\"$KIBANA_SYSTEM_PASSWORD\"}")"
 

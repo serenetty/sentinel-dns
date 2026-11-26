@@ -42,7 +42,7 @@ def get_settings() -> Settings:
     load_dotenv(REPO_ROOT / "host" / ".env", override=False)
     pg = (
         f"postgresql://{_env('POSTGRES_USER', 'sentinel')}:{_env('POSTGRES_PASSWORD')}"
-        f"@{_env('POSTGRES_HOST', '127.0.0.1')}:{_env('POSTGRES_PORT', '5432')}"
+        f"@{_env('POSTGRES_HOST', '127.0.0.1')}:{_env('POSTGRES_HOST_PORT', '5433')}"
         f"/{_env('POSTGRES_DB', 'sentinel')}"
     )
     return Settings(

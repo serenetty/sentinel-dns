@@ -16,11 +16,17 @@ SSH_PUBKEY_FILE="${SSH_PUBKEY_FILE:-$HOME/.ssh/id_ed25519.pub}"
 UBUNTU_URL="https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
 KALI_INDEX="https://kali.download/cloud-images/current/"
 
-# Per-VM settings (disk overlays are 20 GiB on top of the shared base image)
+# Per-VM settings (disk overlay = max(20 GiB, base image size) on top of the shared base)
 declare -A RAM=([defense]=2048 [attacker]=1536)
 declare -A CPUS=([defense]=2 [attacker]=1)
 declare -A BASE=([defense]=sentinel-base-ubuntu.qcow2 [attacker]=sentinel-base-kali.qcow2)
 declare -A OSV=([defense]=ubuntu24.04 [attacker]=debiantesting)
+# Kali's cloud kernel resets immediately under legacy BIOS boot; boot it with UEFI
+# (secure boot off). Ubuntu boots fine either way.
+declare -A BOOT=(
+  [defense]=""
+  [attacker]="--boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no"
+)
 declare -A NICS=(
   [defense]="--network network=default,mac=52:54:00:5e:00:0a,model=virtio --network network=sentinel-lab,mac=52:54:00:5e:10:0a,model=virtio"
   [attacker]="--network network=sentinel-lab,mac=52:54:00:5e:10:14,model=virtio"
@@ -34,7 +40,8 @@ ensure_network() {
     virsh net-define "$INFRA/network/sentinel-lab.xml"
     virsh net-autostart sentinel-lab
   fi
-  virsh net-info sentinel-lab | grep -q 'Active:.*yes' || virsh net-start sentinel-lab
+  # no grep -q: with pipefail, an early grep exit can SIGPIPE virsh and fail the test
+  virsh net-list --name | grep -x sentinel-lab >/dev/null || virsh net-start sentinel-lab
 }
 
 upload_volume() { # $1 local qcow2, $2 volume name
@@ -76,12 +83,18 @@ create_vm() { # $1 vm
     envsubst '${VM_NAME} ${SSH_PUBKEY}' < "$INFRA/cloud-init/user-data.tmpl" > "$ud"
 
   local base_path; base_path=$(virsh vol-path --pool "$POOL" "${BASE[$vm]}")
+  # The overlay must be at least as large as the base image's virtual size, or the guest
+  # sees a truncated disk (the Kali cloud image is ~25 GiB virtual) and fails to boot.
+  local base_bytes size_gib
+  base_bytes=$(virsh vol-info --pool "$POOL" "${BASE[$vm]}" --bytes | awk '/Capacity/ {print $2}')
+  size_gib=$(( (base_bytes + 1073741823) / 1073741824 ))
+  (( size_gib < 20 )) && size_gib=20
   log "Creating $name (${RAM[$vm]} MiB, ${CPUS[$vm]} vCPU)"
   # shellcheck disable=SC2086
   virt-install --name "$name" --memory "${RAM[$vm]}" --vcpus "${CPUS[$vm]}" \
     --os-variant "${OSV[$vm]}" --import \
-    --disk "pool=$POOL,size=20,backing_store=$base_path,backing_format=qcow2,bus=virtio" \
-    ${NICS[$vm]} \
+    --disk "pool=$POOL,size=$size_gib,backing_store=$base_path,backing_format=qcow2,bus=virtio" \
+    ${NICS[$vm]} ${BOOT[$vm]} \
     --cloud-init "user-data=$ud,network-config=$INFRA/cloud-init/$vm-network.yaml" \
     --graphics none --noautoconsole
   rm -f "$ud"
@@ -101,7 +114,7 @@ case "${1:-}" in
     shift
     for vm in $(targets "$@"); do
       virsh destroy "sentinel-$vm" 2>/dev/null || true
-      virsh undefine "sentinel-$vm" --remove-all-storage 2>/dev/null || true
+      virsh undefine "sentinel-$vm" --remove-all-storage --nvram 2>/dev/null || true
     done ;;
   status)
     virsh net-list --all | grep -E 'Name|sentinel' || true
