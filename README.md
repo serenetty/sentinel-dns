@@ -1,6 +1,16 @@
 # SENTINEL-DNS
 
-Real-time DNS traffic monitoring with ML anomaly detection and multi-source correlation (Topic 18).
+Real-time DNS traffic monitoring with ML anomaly detection and multi-source correlation.
+
+**Author:** Sirine Zanina
+
+## What it does
+
+- **Collects DNS traffic** from an Unbound resolver, Zeek and Suricata, normalized to ECS fields in Elasticsearch.
+- **Detects tunneling, DGA domains and flooding** with Isolation Forest and Gradient Boosting models that score every query and client.
+- **Correlates** model scores, Suricata alerts and abuse.ch threat intel into risk-scored incidents.
+- **Serves incidents** through a FastAPI API backed by PostgreSQL, with webhook alerts and Kibana dashboards.
+- **Measures itself**: an attack simulator logs ground truth for every run, so detection rate and false positives are computed, not guessed.
 
 ## Lab topology
 
